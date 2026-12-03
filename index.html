@@ -5,29 +5,31 @@
 <title>Limits Measurer</title>
 <style>
 body{font:20px -apple-system,sans-serif;margin:0 16px;min-height:100dvh;display:flex;justify-content:center;align-items:center}
-section{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+section{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;padding:64px 0}
 [hidden]{display:none}
 input,select,button{font:inherit;padding:8px}
 #gear{position:fixed;top:max(16px,env(safe-area-inset-top));left:16px;border:0;background:none;font-size:28px}
 #val{font-size:96px;margin:0}
 .crit{color:#e33}
 #save{background:#2a2;color:#fff;border:0;border-radius:8px;padding:8px 32px}
+#log{list-style:none;padding:16px 0 0;margin:0;border-top:1px solid #ccc}
 </style>
 <button id=gear onclick=toggle()>⚙︎</button>
 <section id=count>
 <h1 id=val></h1>
 <p id=info></p>
-<div><input id=amt type=number inputmode=decimal min=0 size=6> <button id=op onclick=add()></button></div>
+<div><input id=amt type=number inputmode=decimal min=0 size=6> <button id=op onclick="amt.value > 0 && add()"></button></div>
 </section>
 <section id=cfg hidden>
 <input id=lim type=number inputmode=decimal min=0 size=6>
 <select id=mode><option value=down>limit → 0<option value=up>0 → limit</select>
-<button id=save onclick="Object.assign(localStorage, { lim: lim.value, mode: mode.value }); toggle()">Save</button>
+<button id=save onclick=save()>Save</button>
+<ul id=log></ul>
 </section>
 <script>
-const d = JSON.parse(localStorage.d || '{}')
-/** Gets the local YYYY-MM-DD key of the current day. */
-const today = () => new Date().toLocaleDateString('sv')
+const d = JSON.parse(localStorage.d || '{}'), r = JSON.parse(localStorage.r || '[]')
+/** Gets the local YYYY-MM-DD key of the given time's day. */
+const day = (t = Date.now()) => new Date(t).toLocaleDateString('sv')
 localStorage.lim ||= 100
 localStorage.mode ||= 'down'
 
@@ -40,21 +42,38 @@ function toggle() {
   sync()
 }
 
-/** Redraws today's value, today's amount and the month total. */
+/** Persists totals and records, then redraws the counter and records. */
 function sync() {
-  const day = today(), s = d[day] || 0, up = localStorage.mode == 'up', v = up ? s : localStorage.lim - s
+  Object.assign(localStorage, { d: JSON.stringify(d), r: JSON.stringify(r) })
+  const today = day(), s = d[today] || 0, up = localStorage.mode == 'up', v = up ? s : localStorage.lim - s
   val.textContent = v.toLocaleString()
   val.className = (up ? v >= localStorage.lim : v <= 0) ? 'crit' : ''
   op.textContent = up ? '+' : '−'
-  info.textContent = `today ${s.toLocaleString()} · month ${Object.keys(d).filter(k => k.startsWith(day.slice(0, 7))).reduce((a, k) => a + d[k], 0).toLocaleString()}`
+  info.textContent = `today ${s.toLocaleString()} · month ${Object.keys(d).filter(k => k.startsWith(today.slice(0, 7))).reduce((a, k) => a + d[k], 0).toLocaleString()}`
+  log.innerHTML = r.map(([t, n], i) => `<li>${new Date(t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })} · ${n.toLocaleString()} <button onclick=undo(${i})>undo</button>`).join('')
 }
 
-/** Adds the entered amount to today's total. */
+/** Adds the entered amount to today's total and records it. */
 function add() {
-  d[today()] = (d[today()] || 0) + +amt.value
-  localStorage.d = JSON.stringify(d)
+  const t = Date.now(), n = +amt.value
+  d[day(t)] = (d[day(t)] || 0) + n
+  r.unshift([t, n])
   amt.value = ''
   sync()
+}
+
+/** Removes a record and takes its amount back from its day's total. */
+function undo(i) {
+  const [[t, n]] = r.splice(i, 1)
+  d[day(t)] -= n
+  sync()
+}
+
+/** Saves settings, clearing records when the mode changes. */
+function save() {
+  mode.value != localStorage.mode && (r.length = 0)
+  Object.assign(localStorage, { lim: lim.value, mode: mode.value })
+  toggle()
 }
 
 sync()
