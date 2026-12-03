@@ -87,9 +87,9 @@ function undo(i) {
   sync()
 }
 
-/** Saves settings, clearing records when the mode changes. */
+/** Saves settings, restarting today and clearing records when the mode changes. */
 function save() {
-  mode.value != localStorage.mode && (r.length = 0)
+  mode.value != localStorage.mode && (r.length = 0, delete d[day()])
   Object.assign(localStorage, { lim: lim.value, mode: mode.value, cup: cup.checked ? 1 : '' })
   toggle()
 }
