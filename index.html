@@ -2,42 +2,57 @@
 <meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1">
 <meta name=apple-mobile-web-app-capable content=yes>
-<title>Tally</title>
+<title>Limits Measurer</title>
 <style>
-body{font:20px -apple-system,sans-serif;text-align:center;margin:15vh 16px}
+body{font:20px -apple-system,sans-serif;margin:0 16px;min-height:100dvh;display:flex;justify-content:center;align-items:center}
+section{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+[hidden]{display:none}
 input,select,button{font:inherit;padding:8px}
-button{width:64px}
+#gear{position:fixed;top:max(16px,env(safe-area-inset-top));left:16px;border:0;background:none;font-size:28px}
 #val{font-size:96px;margin:0}
 .crit{color:#e33}
-details{margin-top:40px}
+#save{background:#2a2;color:#fff;border:0;border-radius:8px;padding:8px 32px}
 </style>
+<button id=gear onclick=toggle()>⚙︎</button>
+<section id=count>
 <h1 id=val></h1>
 <p id=info></p>
-<input id=amt type=number inputmode=decimal size=6>
-<button onclick=add(-1)>−</button><button onclick=add(1)>+</button>
-<details><summary>Settings</summary>
-<p><input id=lim type=number inputmode=decimal size=6 onchange=sync()>
-<select id=mode onchange=sync()><option value=down>limit → 0<option value=up>0 → limit</select>
-</details>
+<div><input id=amt type=number inputmode=decimal min=0 size=6> <button id=op onclick=add()></button></div>
+</section>
+<section id=cfg hidden>
+<input id=lim type=number inputmode=decimal min=0 size=6>
+<select id=mode><option value=down>limit → 0<option value=up>0 → limit</select>
+<button id=save onclick="Object.assign(localStorage, { lim: lim.value, mode: mode.value }); toggle()">Save</button>
+</section>
 <script>
 const d = JSON.parse(localStorage.d || '{}')
 /** Gets the local YYYY-MM-DD key of the current day. */
 const today = () => new Date().toLocaleDateString('sv')
-lim.value = localStorage.lim || 100
-mode.value = localStorage.mode || 'down'
+localStorage.lim ||= 100
+localStorage.mode ||= 'down'
 
-/** Persists state and redraws the day's value, change and month total. */
-function sync() {
-  Object.assign(localStorage, { lim: lim.value, mode: mode.value, d: JSON.stringify(d) })
-  const day = today(), s = d[day] || 0, up = mode.value == 'up', v = (up ? 0 : +lim.value) + s
-  val.textContent = v.toLocaleString()
-  val.className = (up ? v >= lim.value : v <= 0) ? 'crit' : ''
-  info.textContent = `today ${Math.abs(s).toLocaleString()} · month ${Math.abs(Object.keys(d).filter(k => k.startsWith(day.slice(0, 7))).reduce((a, k) => a + d[k], 0)).toLocaleString()}`
+/** Toggles between the counter and settings, reloading settings from storage. */
+function toggle() {
+  count.hidden = !count.hidden
+  cfg.hidden = !cfg.hidden
+  lim.value = localStorage.lim
+  mode.value = localStorage.mode
+  sync()
 }
 
-/** Adds the entered amount to today's total with the given sign. */
-function add(sign) {
-  d[today()] = (d[today()] || 0) + sign * amt.value
+/** Redraws today's value, today's amount and the month total. */
+function sync() {
+  const day = today(), s = d[day] || 0, up = localStorage.mode == 'up', v = up ? s : localStorage.lim - s
+  val.textContent = v.toLocaleString()
+  val.className = (up ? v >= localStorage.lim : v <= 0) ? 'crit' : ''
+  op.textContent = up ? '+' : '−'
+  info.textContent = `today ${s.toLocaleString()} · month ${Object.keys(d).filter(k => k.startsWith(day.slice(0, 7))).reduce((a, k) => a + d[k], 0).toLocaleString()}`
+}
+
+/** Adds the entered amount to today's total. */
+function add() {
+  d[today()] = (d[today()] || 0) + +amt.value
+  localStorage.d = JSON.stringify(d)
   amt.value = ''
   sync()
 }
