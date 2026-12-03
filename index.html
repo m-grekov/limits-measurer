@@ -1,0 +1,47 @@
+<!doctype html>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1">
+<meta name=apple-mobile-web-app-capable content=yes>
+<title>Tally</title>
+<style>
+body{font:20px -apple-system,sans-serif;text-align:center;margin:15vh 16px}
+input,select,button{font:inherit;padding:8px}
+button{width:64px}
+#val{font-size:96px;margin:0}
+.crit{color:#e33}
+details{margin-top:40px}
+</style>
+<h1 id=val></h1>
+<p id=info></p>
+<input id=amt type=number inputmode=decimal size=6>
+<button onclick=add(-1)>−</button><button onclick=add(1)>+</button>
+<details><summary>Settings</summary>
+<p><input id=lim type=number inputmode=decimal size=6 onchange=sync()>
+<select id=mode onchange=sync()><option value=down>limit → 0<option value=up>0 → limit</select>
+</details>
+<script>
+const d = JSON.parse(localStorage.d || '{}')
+/** Gets the local YYYY-MM-DD key of the current day. */
+const today = () => new Date().toLocaleDateString('sv')
+lim.value = localStorage.lim || 100
+mode.value = localStorage.mode || 'down'
+
+/** Persists state and redraws the day's value, change and month total. */
+function sync() {
+  Object.assign(localStorage, { lim: lim.value, mode: mode.value, d: JSON.stringify(d) })
+  const day = today(), s = d[day] || 0, up = mode.value == 'up', v = (up ? 0 : +lim.value) + s
+  val.textContent = v.toLocaleString()
+  val.className = (up ? v >= lim.value : v <= 0) ? 'crit' : ''
+  info.textContent = `today ${Math.abs(s).toLocaleString()} · month ${Math.abs(Object.keys(d).filter(k => k.startsWith(day.slice(0, 7))).reduce((a, k) => a + d[k], 0)).toLocaleString()}`
+}
+
+/** Adds the entered amount to today's total with the given sign. */
+function add(sign) {
+  d[today()] = (d[today()] || 0) + sign * amt.value
+  amt.value = ''
+  sync()
+}
+
+sync()
+navigator.serviceWorker.register('sw.js')
+</script>
