@@ -10,6 +10,7 @@ section{display:flex;flex-direction:column;align-items:center;gap:16px;text-alig
 input,select,button{font:inherit;padding:8px}
 #gear{position:fixed;top:max(16px,env(safe-area-inset-top));left:16px;border:0;background:none;font-size:28px}
 #val{font-size:96px;margin:0}
+#val small{font-size:.35em}
 #water{transform-box:fill-box;transform-origin:bottom;transition:transform .4s,fill .4s}
 #ticks{stroke-linecap:round;transition:stroke .4s}
 #save{background:#2a2;color:#fff;border:0;border-radius:8px;padding:8px 32px}
@@ -62,8 +63,8 @@ function sync() {
   Object.assign(localStorage, { d: JSON.stringify(d), r: JSON.stringify(r) })
   const today = day(), s = d[today] || 0, up = localStorage.mode == 'up', v = up ? s : localStorage.lim - s
   // green → red as today's amount approaches the limit
-  const c = `hsl(${120 - 120 * Math.min(s / localStorage.lim, 1)} 75% 42%)`
-  val.textContent = v.toLocaleString()
+  const c = `hsl(${120 - 120 * Math.min(s / localStorage.lim, 1)} 95% 46%)`
+  val.innerHTML = v.toLocaleString() + (localStorage.cup ? '' : `<small>/${(+localStorage.lim).toLocaleString()}</small>`)
   val.style.color = water.style.fill = ticks.style.stroke = c
   water.style.transform = `scaleY(${Math.max(0, Math.min(v / localStorage.lim, 1))})`
   vessel.style.display = localStorage.cup ? '' : 'none'
